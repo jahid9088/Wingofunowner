@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quantum Predictor X</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        @font-face {
+            font-family: 'Neuropol';
+            src: url('https://fonts.cdnfonts.com/css/neuropol');
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Neuropol', sans-serif;
+            background: linear-gradient(180deg, #0d1b2a, #1b263b);
+            color: #e0f7fa;
+            min-height: 100vh;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"><filter id="noise"><feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(#noise)" opacity="0.05"/></svg>');
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 20px auto;
+            padding: 15px;
+            position: relative;
+            z-index: 1;
+        }
+
+        h1 {
+            font-size: 2.8rem;
+            text-align: center;
+            color: #00ffcc;
+            text-shadow: 0 0 10px #00ffcc, 0 0 20px #00ffcc;
+            margin-bottom: 30px;
+            animation: pulse 3s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+        }
+
+        .panel {
+            background: rgba(10, 14, 23, 0.85);
+            border: 2px solid #00ffcc;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 6px 24px rgba(0, 255, 204, 0.5);
+            transform: perspective(800px) rotateX(0deg) rotateY(0deg);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .panel:hover {
+            transform: perspective(800px) rotateX(1deg) rotateY(1deg);
+            box-shadow: 0 10px 36px rgba(0, 255, 204, 0.7);
+        }
+
+        .panel div {
+            font-size: 1.2rem;
+            margin: 10px 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .panel i {
+            color: #00ffcc;
+        }
+
+        #timer {
+            font-size: 1.8rem;
+            letter-spacing: 2px;
+        }
+
+        #prediction {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #ff4081;
+            text-shadow: 0 0 8px #ff4081;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #prediction::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 0;
+            height: 3px;
+            background: #ff4081;
+            animation: confidenceMeter 1s forwards;
+        }
+
+        @keyframes confidenceMeter {
+            to { width: 100%; }
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress {
+            height: 100%;
+            background: #00ffcc;
+            transition: width 1s linear;
+        }
+
+        .history {
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 20px;
+            scrollbar-width: thin;
+            scrollbar-color: #00ffcc rgba(10, 14, 23, 0.85);
+        }
+
+        .history-item {
+            background: rgba(20, 25, 35, 0.8);
+            border: 1px solid #00ffcc;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            animation: slideIn 0.5s ease-in-out;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .history-item:hover {
+            background: rgba(20, 25, 35, 1);
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: #00ffcc;
+            border-radius: 50%;
+            opacity: 0.7;
+            animation: drift 5s infinite linear;
+        }
+
+        @keyframes drift {
+            0% { transform: translate(0, 0); opacity: 0.7; }
+            50% { opacity: 0.3; }
+            100% { transform: translate(100px, -100px); opacity: 0; }
+        }
+
+        @media (max-width: 600px) {
+            h1 { font-size: 2rem; }
+            .panel { padding: 15px; }
+            .panel div { font-size: 1rem; }
+            #timer { font-size: 1.5rem; }
+            #prediction { font-size: 1.6rem; }
+            .container { margin: 15px; padding: 10px; }
+        }
+
+        /* Added rule to hide Quantum Period panel */
+        .panel:nth-child(2) {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <canvas class="canvas"></canvas>
+    <div class="container">
+        <h1>Quantum Predictor X</h1>
+
+        <div class="panel">
+            <div><i class="fas fa-calendar-alt"></i> Quantum Period</div>
+            <div id="period">Initializing...</div>
+        </div>
+
+        <div class="panel">
+            <div><i class="fas fa-clock"></i> Cycle Timer</div>
+            <div id="timer">00 : 00</div>
+            <div class="progress-bar"><div class="progress" id="progress"></div></div>
+        </div>
+
+        <div class="panel">
+            <div><i class="fas fa-brain"></i> AI Prediction</div>
+            <div id="prediction">Awaiting...</div>
+        </div>
+
+        <div class="history" id="history"></div>
+    </div>
+
+    <script>
+        let lastPeriod = "";
+        let predictionHistory = [];
+        let lastNumber = null;
+
+        // Particle Animation
+        function createParticle() {
+            const particle = document.createElement('div');
+            particle.classList.add('particle');
+            particle.style.left = Math.random() * window.innerWidth + 'px';
+            particle.style.top = Math.random() * window.innerHeight + 'px';
+            document.body.appendChild(particle);
+            setTimeout(() => particle.remove(), 5000);
+        }
+
+        setInterval(createParticle, 200);
+
+        // Period Generation (Matching Java Code in UTC)
+        function generatePeriod() {
+            const now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000); // UTC
+            const dateStr = now.toISOString().split('T')[0].replace(/-/g, '');
+            const hours = now.getHours();
+            const minutes = now.getMinutes();
+            const totalMinutes = hours * 60 + minutes;
+            const periodNum = 10001 + totalMinutes;
+            const period = `${dateStr}1000${periodNum}`;
+            return { full: period, lastFive: String(periodNum).padStart(5, '0') };
+        }
+
+        // Update Period and Timer
+        function updatePeriodAndTimer() {
+            const now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000); // UTC
+            const seconds = now.getSeconds();
+            const remainingSeconds = 60 - seconds;
+            const period = generatePeriod();
+            document.getElementById('period').innerText = period.full;
+            document.getElementById('timer').innerText = `00 : ${remainingSeconds.toString().padStart(2, '0')}`;
+            document.getElementById('progress').style.width = `${(remainingSeconds / 60) * 100}%`;
+            if (lastPeriod !== period.full) {
+                lastPeriod = period.full;
+                makePrediction(period);
+            }
+        }
+
+        // Prediction Algorithm
+        function makePrediction(period) {
+            const seed = period.full.split('1000')[1].split('').reduce((sum, char) => sum + char.charCodeAt(0), 0);
+            const rand = (seed % 100) / 100;
+            let type, number, color, confidence;
+
+            // Check if previous result was 6
+            const forceSmall = lastNumber === 6;
+
+            if (forceSmall) {
+                number = Math.floor(rand * 5); // 0-4 for Small
+                type = 'SMALL';
+                color = '🟢';
+            } else {
+                const recentBig = predictionHistory.slice(-3).filter(p => p.number >= 5 || p.type === 'BIG').length;
+                const bias = recentBig > 2 ? 0.3 : recentBig < 1 ? 0.7 : 0.5;
+                if (rand < 0.05) {
+                    type = 'NEUTRAL';
+                    number = null;
+                    color = '🟣';
+                } else {
+                    number = Math.floor(rand < bias ? 5 + rand * 5 : rand * 5);
+                    type = number >= 5 ? 'BIG' : 'SMALL';
+                    color = number >= 5 ? '🔴' : '🟢';
+                }
+            }
+
+            confidence = (0.92 + Math.random() * 0.06).toFixed(2); // 92-98% confidence
+            predictionHistory.push({ number, type });
+            if (predictionHistory.length > 10) predictionHistory.shift();
+            lastNumber = number;
+
+            // Display all modes (number, color, result)
+            const displayText = number !== null ? `${number} ${color} ${type} (${(confidence * 100).toFixed(0)}%)` : `${color} ${type} (${(confidence * 100).toFixed(0)}%)`;
+            document.getElementById('prediction').innerText = displayText;
+            recordHistory(period, number, color, type, confidence);
+        }
+
+        // Record History
+        function recordHistory(period, number, color, type, confidence) {
+            const history = document.getElementById('history');
+            const entry = document.createElement('div');
+            entry.classList.add('history-item');
+            const displayText = number !== null ? `${number} ${color} ${type}` : `${color} ${type}`;
+            entry.innerHTML = `
+                <div><i class="fas fa-shield-alt"></i> ${period.lastFive}</div>
+                <div><i class="fas fa-play-circle"></i> ${displayText}</div>
+                <div><i class="fas fa-chart-line"></i> Confidence: ${confidence}</div>
+            `;
+            entry.addEventListener('click', () => {
+                entry.style.transform = 'scale(0.95)';
+                setTimeout(() => entry.style.transform = 'scale(1)', 100);
+            });
+            history.prepend(entry);
+            if (history.children.length > 10) {
+                history.lastChild.remove();
+            }
+        }
+
+        setInterval(updatePeriodAndTimer, 1000);
+        updatePeriodAndTimer();
+    </script>
+</body>
+</html>
